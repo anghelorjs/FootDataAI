@@ -65,8 +65,8 @@ export default function App() {
         const value = await request<UpdateStatus>('status')
         if (!alive) return
         setStatus(value); setOffline(false)
-        if (!value.running && previous.current && (previous.current.running || previous.current.updatedAt !== value.updatedAt)) {
-          try { await loadSnapshot() } catch (error) { setToast({ message: errorMessage(error), error: true }) }
+        if (!value.running && (!snapshot || previous.current?.running || previous.current?.updatedAt !== value.updatedAt)) {
+          try { await loadSnapshot() } catch (error) { setError(errorMessage(error)); return }
           if (value.state === 'COMPLETADO') setToast({ message: 'Noticias, gráficos y chatbot actualizados.' })
           else if (value.state === 'ERROR') setToast({ message: value.detail, error: true })
         }
@@ -76,7 +76,7 @@ export default function App() {
     }
     const interval = setInterval(() => void poll(), 5000)
     return () => { alive = false; clearInterval(interval) }
-  }, [loadSnapshot])
+  }, [loadSnapshot, snapshot])
   const articles = snapshot?.articles ?? []
   const filtered = useMemo(() => filterArticles(articles, filters), [articles, filters])
   const teams = entityCounts(filtered, 'teams')

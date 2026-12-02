@@ -13,15 +13,14 @@ if (!dir.exists('R') || !file.exists('R/01_extraccion.R')) {
 salida <- file.path('reportes', 'fase8')
 dir.create(salida, recursive=TRUE, showWarnings=FALSE)
 archivo_estado <- file.path(salida, 'estado.txt')
-carpeta_candado <- file.path(salida, 'actualizacion_en_curso.lock')
-
-# Un candado global impide actualizaciones simultaneas desde varias sesiones.
-if (!dir.create(carpeta_candado, showWarnings=FALSE)) {
-  cat('Ya hay otra actualizacion en ejecucion (o un candado pendiente).\n')
-  cat('Si no existe ningun proceso activo, elimina manualmente:\n', carpeta_candado, '\n')
-  stop('Candado activo: no se inicia una segunda ejecución.')
-}
-on.exit(unlink(carpeta_candado, recursive=TRUE, force=TRUE), add=TRUE)
+source('R/14_bloqueo_actualizacion.R', local=TRUE)
+if (fd_actualizacion_activa()) stop('Hay otra actualización o un candado de la versión anterior.')
+con_lock <- DBI::dbConnect(RSQLite::SQLite(), fd_base_bloqueo)
+on.exit(DBI::dbDisconnect(con_lock), add=TRUE)
+DBI::dbExecute(con_lock, 'PRAGMA busy_timeout=1000')
+DBI::dbExecute(con_lock, 'BEGIN EXCLUSIVE')
+anterior <- if (file.exists(archivo_estado)) readLines(archivo_estado, warn=FALSE) else character()
+reparar <- any(startsWith(anterior, 'estado=')) && !('estado=COMPLETADO' %in% anterior)
 
 ahora <- function() format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')
 reportar <- function(estado, fase, detalle) {
@@ -86,7 +85,7 @@ for (i in seq_along(pasos)) {
       'data/procesados/tokens_limpios.csv','data/procesados/mineria_noticias.csv',
       paste0('reportes/fase5/',c('01_frecuencia_palabras.csv','02_bigramas.csv',
         '09_detalle_menciones_equipos.csv','10_detalle_menciones_competiciones.csv')))
-    if (!is.na(firma_antes) && identical(firma_antes,firma_despues) && all(file.exists(derivados))) {
+    if (!reparar && !is.na(firma_antes) && identical(firma_antes,firma_despues) && all(file.exists(derivados))) {
       reportar('COMPLETADO','Final','Sin cambios en las noticias. Se conservan SQLite, los graficos y el chatbot ya procesados.')
       return(invisible(NULL))
     }

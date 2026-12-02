@@ -52,6 +52,7 @@ probar_pipeline_sin_cambios <- function() {
   on.exit(setwd(raiz),add=TRUE)
   dir.create('R'); dir.create('data/crudos',recursive=TRUE)
   dir.create('data/procesados'); dir.create('reportes/fase5',recursive=TRUE)
+  file.copy(file.path(raiz,'R/14_bloqueo_actualizacion.R'),'R')
   writeLines('url,titulo\nhttps://example.org/1,A','data/crudos/noticias_futbol.csv')
   writeLines("cat('RSS sin cambios de contenido')",'R/01_extraccion.R')
   for (nombre in c('02_base_datos.R','03_preprocesamiento.R','04_mineria_datos.R'))

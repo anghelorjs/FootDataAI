@@ -592,7 +592,7 @@ El flujo habitual ejecuta, en procesos R separados:
 01_extraccion.R → 02_base_datos.R → 03_preprocesamiento.R → 04_mineria_datos.R
 ```
 
-La API inicia el coordinador mediante `processx`. El candado `reportes/fase8/actualizacion_en_curso.lock` impide que el coordinador ejecute dos actualizaciones simultáneas. Su limpieza está registrada para la salida del proceso.
+La API inicia el coordinador mediante `processx`. El coordinador mantiene una transacción exclusiva en `reportes/fase8/coordinador.sqlite` durante las cuatro fases. Al terminar el proceso, incluso tras un cierre abrupto, el sistema operativo libera el bloqueo. El archivo puede permanecer en disco. Si el último estado indica una interrupción, la siguiente actualización repite las fases de procesamiento aunque el RSS siga igual.
 
 El archivo `estado.txt` contiene `estado`, `fase`, `detalle` y `fecha`. Los estados de ejecución incluyen `EN_CURSO`, `COMPLETADO` y `ERROR`.
 
@@ -885,7 +885,7 @@ Además, `ggplot2` genera PNG de palabras, temas, bigramas, equipos, competicion
 
 ### Estado y pruebas
 
-`reportes/fase8/` reúne `estado.txt`, el candado temporal y los registros:
+`reportes/fase8/` reúne `estado.txt`, la base de coordinación y los registros:
 
 ```text
 01_01_extraccion.log

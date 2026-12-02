@@ -1,6 +1,7 @@
 # Servicios compartidos por la API. No ejecuta scraping al cargar este archivo.
 source('R/05_chatbot.R', local=TRUE, encoding='UTF-8')
 source('R/12_configuracion_rss.R', local=TRUE, encoding='UTF-8')
+source('R/14_bloqueo_actualizacion.R', local=TRUE)
 
 fd_web <- new.env(parent=emptyenv())
 fd_web$snapshot <- NULL
@@ -27,7 +28,7 @@ fd_cargar_snapshot <- function(forzar=FALSE) {
   archivo <- 'data/procesados/mineria_noticias.csv'
   archivo_tokens <- 'data/procesados/tokens_limpios.csv'
   firma <- paste(file.info(c(archivo, archivo_tokens))$mtime, collapse='|')
-  ocupado <- dir.exists('reportes/fase8/actualizacion_en_curso.lock')
+  ocupado <- fd_actualizacion_activa()
   fallo <- !is.null(fd_web$error)
   if (!is.null(fd_web$snapshot) && (ocupado || fallo || (!forzar && identical(firma, fd_web$firma))))
     return(fd_web$snapshot)
@@ -137,7 +138,9 @@ fd_estado <- function() {
     x <- lineas[startsWith(lineas,paste0(clave,'='))]
     if (length(x)) substring(x[[1]],nchar(clave)+2) else ''
   }
-  bloqueado <- dir.exists('reportes/fase8/actualizacion_en_curso.lock')
+  bloqueado <- fd_actualizacion_activa()
+  if (!vivo && !bloqueado && valor('estado')=='EN_CURSO')
+    fd_web$error <- 'La actualización anterior se interrumpió. Vuelve a actualizar para completar las fases.'
   c(list(running=vivo || bloqueado, automatic=fd_web$automatico,
     state=if (!is.null(fd_web$error)) 'ERROR' else valor('estado'),
     phase=valor('fase'), detail=if (!is.null(fd_web$error)) fd_web$error else valor('detalle'),

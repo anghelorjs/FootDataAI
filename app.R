@@ -15,6 +15,7 @@ if (length(faltantes)) stop('Instala paquetes faltantes: ', paste(faltantes,coll
 if (!file.exists('R/05_chatbot.R')) stop('Falta R/05_chatbot.R en el proyecto.')
 if (!file.exists('R/06_actualizacion.R')) stop('Falta R/06_actualizacion.R en el proyecto.')
 source('R/05_chatbot.R', local=TRUE)
+source('R/14_bloqueo_actualizacion.R', local=TRUE)
 
 archivo_noticias <- 'data/procesados/mineria_noticias.csv'
 archivo_equipos <- 'reportes/fase5/09_detalle_menciones_equipos.csv'
@@ -190,7 +191,6 @@ server <- function(input,output,session) {
   estado_actualizacion <- shiny::reactiveVal('Sin actualización iniciada en esta sesión')
   detalle_actualizacion <- shiny::reactiveVal('')
   ruta_estado <- 'reportes/fase8/estado.txt'
-  ruta_lock <- 'reportes/fase8/actualizacion_en_curso.lock'
   leer_estado <- function() {
     if (!file.exists(ruta_estado)) return('Sin actualizaciones registradas')
     lineas <- tryCatch(readLines(ruta_estado, warn=FALSE, encoding='UTF-8'), error=function(e) character())
@@ -203,7 +203,7 @@ server <- function(input,output,session) {
       shiny::showNotification('Ya se esta actualizando. Revisa el estado.', type='warning')
       return(invisible(NULL))
     }
-    if (dir.exists(ruta_lock)) {
+    if (fd_actualizacion_activa()) {
       shiny::showNotification('Otra actualización está en curso o dejó un candado pendiente. Revisa reportes/fase8.', type='warning', duration=12)
       return(invisible(NULL))
     }
